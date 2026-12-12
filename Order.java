@@ -10,7 +10,7 @@ public class Order {
 
     private static final AtomicInteger COUNTER = new AtomicInteger(1000);
 
-    private final String id = "ORD-" + COUNTER.incrementAndGet();
+    private final String id;
     private final Customer customer;
     private final List<CartItem> items;
     private final double subtotal;
@@ -20,12 +20,22 @@ public class Order {
     private final double deliveryFee;
     private final PaymentMethod paymentMethod;
     private final String paymentRef;
-    private final LocalDateTime placedAt = LocalDateTime.now();
-    private Status status = Status.PENDING;
+    private final LocalDateTime placedAt;
+    private Status status;
 
+    // Normal constructor: a brand new order gets the next order number and the current time
     public Order(Customer customer, List<CartItem> items, double subtotal, double discount,
                  String discountLabel, DeliveryMethod delivery, double deliveryFee,
                  PaymentMethod paymentMethod, String paymentRef) {
+        this("ORD-" + COUNTER.incrementAndGet(), customer, items, subtotal, discount, discountLabel,
+                delivery, deliveryFee, paymentMethod, paymentRef, LocalDateTime.now(), Status.PENDING);
+    }
+
+    // Persistence constructor: rebuilds an order that was saved earlier (id, time and status come from the database)
+    public Order(String id, Customer customer, List<CartItem> items, double subtotal, double discount,
+                 String discountLabel, DeliveryMethod delivery, double deliveryFee,
+                 PaymentMethod paymentMethod, String paymentRef, LocalDateTime placedAt, Status status) {
+        this.id = id;
         this.customer = customer;
         this.items = items;
         this.subtotal = subtotal;
@@ -35,6 +45,13 @@ public class Order {
         this.deliveryFee = deliveryFee;
         this.paymentMethod = paymentMethod;
         this.paymentRef = paymentRef;
+        this.placedAt = placedAt;
+        this.status = status;
+    }
+
+    // After loading saved orders, new order numbers must continue after the highest one already stored
+    public static void resumeNumbering(int lastUsedNumber) {
+        COUNTER.accumulateAndGet(lastUsedNumber, Math::max);
     }
 
     //Customer order total after discount and delivery
@@ -101,4 +118,3 @@ public class Order {
         return status;
     }
 }
-

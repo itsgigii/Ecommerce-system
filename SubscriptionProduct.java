@@ -22,6 +22,10 @@ public class SubscriptionProduct extends Product {
         this.cycle = cycle;
     }
 
+    public BillingCycle getCycle() {
+        return cycle;
+    }
+
     // Polymorphism: subscriptions price by billing cycle, not a flat price
     @Override
     public double getPrice() {

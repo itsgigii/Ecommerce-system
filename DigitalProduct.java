@@ -8,6 +8,10 @@ public class DigitalProduct extends Product {
         this.fileSizeMb = fileSizeMb;
     }
 
+    public double getFileSizeMb() {
+        return fileSizeMb;
+    }
+
     public String downloadLink() {
         return "https://downloads.example.com/" + getId().toLowerCase();
     }

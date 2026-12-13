@@ -1,0 +1,15 @@
+# compiled classes
+out/
+*.class
+
+# local database credentials
+db.properties
+
+# IDE files
+.idea/
+*.iml
+.vscode/
+.classpath
+.project
+.settings/
+lib/*.jar

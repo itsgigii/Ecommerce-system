@@ -4,10 +4,28 @@ import java.util.List;
 
 // Design principles: depends only on the interfaces (dependency inversion), so new payment,
 // delivery or discount classes need no change here (open/closed). Checkout flow:
-// check stock -> apply discount -> add delivery -> pay -> reduce stock -> record order.
+// check stock -> apply discount -> add delivery -> pay -> save order and reduce stock -> record order.
+// Works in memory only (no-argument constructor) or backed by a database (pass an OrderRepository).
 public class OrderService {
 
     private final List<Order> orders = new ArrayList<>();
+    private final OrderRepository repository; // null = memory only
+
+    public OrderService() {
+        this.repository = null;
+    }
+
+    // Loads the saved orders and attaches each one to its customer's order history
+    public OrderService(OrderRepository repository, CustomerRegistry customers, Catalogue catalogue) {
+        this.repository = repository;
+        Order.resumeNumbering(repository.lastOrderNumber());
+        for (Order order : repository.findAll(
+                id -> customers.findById(id).orElseThrow(() -> new IllegalStateException("Unknown customer " + id)),
+                catalogue::find)) {
+            orders.add(order);
+            order.getCustomer().recordOrder(order);
+        }
+    }
 
     // The service only talks to the interfaces, so any payment, delivery or
     // discount implementation can be passed in (polymorphism).
@@ -40,17 +58,35 @@ public class OrderService {
 
         String reference = payment.pay(total, customer);
 
-        for (CartItem item : snapshot) {
-            item.getProduct().reserve(item.getQuantity());
-        }
-
         Order order = new Order(customer, snapshot, subtotal, discount, discountLabel,
                 effectiveDelivery, deliveryFee, payment, reference);
         order.markPaid();
+
+        // One database transaction: save the order and its items and reduce the stock together.
+        // If anything fails nothing is saved, the cart is kept and the stock in memory is untouched.
+        if (repository != null) {
+            try {
+                repository.saveCheckout(order);
+            } catch (DataAccessException e) {
+                throw new OrderException("Order could not be saved: " + e.getMessage());
+            }
+        }
+
+        for (CartItem item : snapshot) {
+            item.getProduct().reserve(item.getQuantity());
+        }
         orders.add(order);
         customer.recordOrder(order);
         cart.clear();
         return order;
+    }
+
+    // Moves an order forward (PAID -> SHIPPED -> DELIVERED) and saves the new status
+    public void updateStatus(Order order, Order.Status next) {
+        order.advanceTo(next);
+        if (repository != null) {
+            repository.updateStatus(order.getId(), next);
+        }
     }
 
     public List<Order> getOrders() {
